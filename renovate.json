@@ -12,7 +12,7 @@
   "customManagers": [
     {
       "customType": "regex",
-      "managerFilePatterns": ["/(^|/)build\\.yaml$/"],
+      "managerFilePatterns": ["/^victoriametrics\\/build\\.yaml$/"],
       "matchStrings": [
         "VICTORIAMETRICS_VERSION:\\s*\"(?<currentValue>[^\"]+)\""
       ],
@@ -22,7 +22,7 @@
     },
     {
       "customType": "regex",
-      "managerFilePatterns": ["/(^|/)build\\.yaml$/"],
+      "managerFilePatterns": ["/^victoriametrics\\/build\\.yaml$/"],
       "matchStrings": [
         "ghcr\\.io/hassio-addons/base/(?<depName>[a-zA-Z0-9]+):(?<currentValue>[^\\s\"]+)"
       ],
