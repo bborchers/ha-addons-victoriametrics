@@ -1,0 +1,58 @@
+name: PR image build
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and verify (${{ matrix.arch }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            platform: linux/amd64
+          - arch: aarch64
+            platform: linux/arm64
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build without publishing
+        uses: home-assistant/builder@2026.02.1
+        with:
+          args: >-
+            --${{ matrix.arch }}
+            --target /data/victoriametrics
+            --image "victoriametrics/{arch}"
+            --docker-hub "localhost/ha-addon-ci"
+            --version "ci-${{ github.run_id }}-${{ github.run_attempt }}"
+            --test --no-cache --no-latest
+
+      - name: Check packaged VictoriaMetrics and vmauth versions
+        env:
+          ARCH: ${{ matrix.arch }}
+          PLATFORM: ${{ matrix.platform }}
+        shell: bash
+        run: |
+          expected=$(ruby -ryaml -e 'puts YAML.safe_load_file(ARGV[0]).fetch("args").fetch("VICTORIAMETRICS_VERSION")' victoriametrics/build.yaml)
+          image="localhost/ha-addon-ci/victoriametrics/$ARCH:ci-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          actual_platform=$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image")
+          if [[ "$actual_platform" != "$PLATFORM" ]]; then
+            echo "Expected $image to be $PLATFORM, got $actual_platform" >&2
+            exit 1
+          fi
+          for binary in /opt/victoriametrics/victoria-metrics-prod /opt/vmauth/vmauth-prod; do
+            version=$(docker run --pull=never --rm --network none --platform "$PLATFORM" --entrypoint "$binary" "$image" -version)
+            printf '%s: %s\n' "$binary" "$version"
+            case "$version" in
+              *"-v$expected"|*"-v$expected-"*) ;;
+              *) echo "Expected $binary to report v$expected" >&2; exit 1 ;;
+            esac
+          done

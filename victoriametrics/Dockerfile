@@ -2,10 +2,11 @@ ARG BUILD_FROM
 FROM ${BUILD_FROM}
 
 ARG BUILD_ARCH
-ARG VICTORIAMETRICS_VERSION="1.148.0"
+ARG VICTORIAMETRICS_VERSION
 
 RUN \
-    apk add --no-cache \
+    : "${VICTORIAMETRICS_VERSION:?Set args.VICTORIAMETRICS_VERSION in build.yaml}" \
+    && apk add --no-cache \
         ca-certificates \
         curl \
         tzdata \
@@ -24,6 +25,7 @@ RUN \
     && mkdir -p /opt/vmauth \
     && tar -xzf /tmp/vmutils.tar.gz -C /opt/vmauth \
     && rm -f /tmp/vmutils.tar.gz \
+    && test -x /opt/victoriametrics/victoria-metrics-prod \
     && test -x /opt/vmauth/vmauth-prod
 
 COPY run.sh /
